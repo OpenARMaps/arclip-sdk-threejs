@@ -23,8 +23,8 @@ export interface VPSController {
 
 export function createVPSController({ arLib }: { arLib: ARLibApi | null }): VPSController {
     const vpsSettings = {
-        serverUrl: "https://api.openarmaps.org/api/v1",
-        locationsIds: [],   // empty = auto-search entire OpenARMaps network
+        serverUrl: "https://was-vps.web-ar.xyz/vps/api/v3",
+        locationsIds: [],   // empty = auto-search entire network
         type: "mobile",
         gps: false,
         maxFailsCount: 5

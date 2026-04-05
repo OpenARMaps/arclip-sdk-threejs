@@ -81,7 +81,7 @@ When no native host is present, `window.ARLibNative` is auto-stubbed via a Proxy
 ```ts
 // src/modes/vps.ts
 const vpsSettings = {
-    serverUrl:    'https://api.openarmaps.org/api/v1',
+    serverUrl:    'https://was-vps.web-ar.xyz/vps/api/v3',
     locationsIds: [],   // empty = auto-search entire network
     type:         'mobile',
     gps:          false,

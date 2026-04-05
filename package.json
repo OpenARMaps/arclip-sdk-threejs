@@ -1,0 +1,16 @@
+{
+  "name": "ar-clip-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app.ts --bundle --format=esm --sourcemap --outfile=dist/app.js",
+    "build:watch": "esbuild src/app.ts --bundle --format=esm --sourcemap --outfile=dist/app.js --watch"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "@web-ar-studio/ar-clip-three": "0.1.1",
+    "esbuild": "^0.21.5",
+    "three": "^0.180.0",
+    "typescript": "^5.4.0"
+  }
+}

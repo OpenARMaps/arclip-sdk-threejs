@@ -1,8 +1,8 @@
 # AR Clip SDK — Three.js
 
-TypeScript SDK for building WebAR experiences with Three.js that run inside **AR Clip** — an instant AR launcher via App Clip or QR code, no app install required.
+TypeScript demo and integration kit for building WebAR experiences with **Three.js** that run inside **AR Clip** — an instant AR launcher via App Clip or QR code, no app installation required.
 
-The SDK bridges your Three.js scene to native ARKit on device: tracking, VPS localization, and GPS are handled natively while your scene renders in a secure WebView.
+The `@web-ar-studio/ar-clip-three` bridge connects your Three.js scene to native ARKit performance: camera feed, surface tracking, image tracking, VPS localization, and GPS are handled natively while your WebGL scene renders in a secure WebView.
 
 ## How it works
 
@@ -10,20 +10,26 @@ The SDK bridges your Three.js scene to native ARKit on device: tracking, VPS loc
 QR scan / App Clip link
         ↓
 AR Clip (native iOS)
-  ├── ARKit       → camera, planes, tracking
+  ├── ARKit       → camera, planes, image tracking
   ├── VPS Engine  → 5 cm localization
   └── WebView     → your Three.js scene
             ↑
-    @openarmaps/ar-clip-three
-    bridges native ↔ web
+  @web-ar-studio/ar-clip-three
+  bridges native ↔ web
 ```
+
+Great for:
+- Geospatial AR and outdoor installations
+- Guided AR tours and educational overlays
+- Marketing activations and branded experiences
 
 ## Features
 
 - **Zero install** — launch via QR or App Clip link
-- **Native ARKit** — camera feed, surface tracking, VPS, GPS, compass
-- **Three.js-native** — pose data maps directly to Three.js `Object3D` transforms
+- **Full ARKit access** — camera, surface tracking, image tracking, VPS, GPS, compass
+- **Four tracking modes** — VPS, surface tracking, image tracking, GPS
 - **Dev stub** — `window.ARLibNative` is auto-stubbed when no native host is present so you can iterate in a browser
+- **Three.js–native** — pose data maps directly to `THREE.Matrix4` / `THREE.Object3D` transforms
 
 ## Requirements
 
@@ -33,63 +39,30 @@ AR Clip (native iOS)
 ## Installation
 
 ```bash
-npm install @openarmaps/ar-clip-three
+npm install
 ```
 
-## Quick Start
+## Project Layout
 
-```typescript
-import * as THREE from 'three'
-import { ARClipBridge } from '@openarmaps/ar-clip-three'
-
-const scene    = new THREE.Scene()
-const camera   = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000)
-const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
-renderer.setSize(innerWidth, innerHeight)
-renderer.setClearColor(0x000000, 0)   // transparent — native camera shows through
-document.body.appendChild(renderer.domElement)
-
-const bridge = new ARClipBridge()
-
-bridge.on('initialized', () => {
-  bridge.enableCamera()
-  bridge.enableAR()
-
-  // Start VPS — auto-search, no location ID needed
-  bridge.setupVPS({
-    serverUrl:    'https://api.openarmaps.org/api/v1',
-    locationsIds: []   // empty = auto-search
-  })
-  bridge.startVPS()
-})
-
-bridge.on('vpsPosition', (pose) => {
-  // pose.position and pose.quaternion — place your AR anchors here
-})
-
-bridge.initialize()
-
-function animate() {
-  requestAnimationFrame(animate)
-  renderer.render(scene, camera)
-}
-animate()
+```
+src/
+  app.ts                  — entry point: Three.js scene, mode switching, UI
+  modes/
+    vps.ts                — VPS localization mode
+    surfaceTracking.ts    — plane detection mode
+    imageTracking.ts      — image tracking mode
+    gps.ts                — GPS/location mode
+dist/
+  app.js                  — compiled bundle (do not edit)
+index.html                — WebView wrapper
 ```
 
 ## Build
 
 ```bash
-npm run build          # one-off TypeScript compilation → dist/app.js
+npm run build          # one-off build → dist/app.js
 npm run build:watch    # watch mode for development
 ```
-
-## Deploy to AR Clip
-
-1. Zip the build (`index.html` at archive root)
-2. Upload to AR Clip CDN uploader
-3. Scan the generated QR code with [AR Clip](https://apps.apple.com/app/ar-clip/id6742754238)
-
-> Add `?engine=three` to your AR Clip link for Three.js projects.
 
 ## Local Development
 
@@ -97,54 +70,122 @@ npm run build:watch    # watch mode for development
 npx http-server .
 ```
 
-When no native host is present, `window.ARLibNative` is automatically stubbed — all bridge calls are logged to the console so you can iterate on your scene in any browser.
+When no native host is present, `window.ARLibNative` is auto-stubbed via a Proxy — all bridge calls are no-ops so you can iterate on your scene in any browser without errors.
 
-## API Reference
+## Tracking Modes
 
-### ARClipBridge
+### VPS — Visual Positioning System
 
-```typescript
-bridge.initialize()
-bridge.enableCamera()
-bridge.enableAR()
+5 cm accuracy localization via the OpenARMaps network. Auto-search finds the matching location automatically — no location ID required.
 
-// VPS
-bridge.setupVPS({ serverUrl: string, locationsIds: string[] })
-bridge.startVPS()
-bridge.stopVPS()
+```ts
+// src/modes/vps.ts
+const vpsSettings = {
+    serverUrl:    'https://api.openarmaps.org/api/v1',
+    locationsIds: [],   // empty = auto-search entire network
+    type:         'mobile',
+    gps:          false,
+    maxFailsCount: 5
+}
 
-// Surface tracking
-bridge.enableSurfaceTracking('horizontal' | 'vertical' | 'both')
-
-// Events
-bridge.on('initialized',    () => void)
-bridge.on('vpsReady',       () => void)
-bridge.on('vpsPosition',    (pose: VPSPose) => void)
-bridge.on('vpsError',       (msg: string)   => void)
-bridge.on('planesUpdated',  (planes: Plane[]) => void)
-bridge.on('locationUpdate', (loc: GPSLocation) => void)
+arLib?.vps?.SetupVPS(JSON.stringify(vpsSettings))
+arLib?.vps?.StartVPS()   // call after VPSReady callback
+arLib?.vps?.StopVPS()
 ```
 
-### VPSPose
+VPS callbacks from native → Unity → WebView:
 
-```typescript
-interface VPSPose {
-  position:   { x: number; y: number; z: number }
-  quaternion: { x: number; y: number; z: number; w: number }
-  locationId: string
-  confidence: number
+| Callback | When |
+|---|---|
+| `OnVPSReady` | VPS subsystem initialized, safe to call `StartVPS()` |
+| `OnVPSLocalized` | Localization success — payload contains `localisation.vpsPosition` |
+| `OnVPSError` | Localization error |
+| `OnVPSSessionIdUpdated` | Session ID changed |
+
+### Surface Tracking
+
+Detects horizontal/vertical planes via ARKit.
+
+```ts
+// src/modes/surfaceTracking.ts
+arLib?.tracking?.EnableSurfaceTracking('horizontal')  // 'vertical' | 'both'
+arLib?.tracking?.DisableTracking()
+```
+
+Plane updates arrive as `SurfaceTrackingUpdated` with a `PlaneInfo[]` payload containing position, rotation, extent, and alignment of each detected plane.
+
+### Image Tracking
+
+Tracks physical images via ARKit. Register images before enabling tracking; wait for `TrackedImagesArrayUpdate` to confirm they are loaded.
+
+```ts
+// src/modes/imageTracking.ts
+arLib?.tracking?.AddTrackingImage(JSON.stringify({
+    name:          'MyImage',
+    url:           'https://example.com/target.jpg',
+    physicalWidth: 0.1   // meters
+}))
+
+// Wait for TrackedImagesArrayUpdate callback, then:
+arLib?.tracking?.EnableImageTracking()
+arLib?.tracking?.DisableTracking()
+```
+
+Tracking updates arrive as `ImageTrackingUpdated` with an array of `ImageTrackingInfo`:
+
+```ts
+type ImageTrackingInfo = {
+    name:          string
+    trackingState: 'Update' | 'Remove'
+    transform:     number[]   // 16-element column-major matrix
+    sizeXmeters:   number
+    sizeZmeters:   number
 }
 ```
 
-## Project Layout
+### GPS
 
+```ts
+// src/modes/gps.ts
+arLib?.location?.GetCurrentPosition()   // one-off
+arLib?.location?.WatchPosition()        // continuous
+arLib?.location?.ClearWatch()
+
+arLib?.location?.StartHeadingUpdates()
+arLib?.location?.StopHeadingUpdates()
 ```
-src/
-  app.ts        — your scene entry point
-dist/
-  app.js        — compiled bundle (do not edit)
-index.html      — WebView wrapper
-```
+
+## Shared Memory Buffers
+
+The native side populates these `Float32Array` buffers on `window`:
+
+| Buffer | Size | Contents |
+|---|---|---|
+| `window.cameraPoseArray` | 16 floats | Camera transform matrix (column-major) |
+| `window.planesPoseArray` | variable | Packed plane pose data |
+
+The stub initializes both to empty `Float32Array(0)` so code that reads them won't throw in the browser.
+
+## Deploy to AR Clip
+
+1. Build: `npm run build`
+2. Zip the project — `index.html` must be at the archive root
+3. Upload to AR Clip CDN uploader
+4. Scan the generated QR code with [AR Clip](https://apps.apple.com/app/ar-clip/id6742754238)
+
+> Add `?engine=three` to your AR Clip link for Three.js projects.
+
+## Working with `ARLibNative`
+
+- `window.ARLibNative` is injected by the native host (AR Clip WebView)
+- Without a native host, a Proxy stub is created automatically — all method calls are silent no-ops
+- `window.myGameInstance.SendMessage(target, method, data)` is used for callbacks back into Unity when AR Clip is the host
+
+## Get an API Key
+
+1. Sign up at [space.web-ar.studio](https://space.web-ar.studio)
+2. Create a project → copy your `oam_live_...` key
+3. Free tier: 1,000 localizations/month, unlimited public maps
 
 ## Contributing
 

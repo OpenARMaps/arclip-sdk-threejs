@@ -24,7 +24,7 @@ export interface VPSController {
 export function createVPSController({ arLib }: { arLib: ARLibApi | null }): VPSController {
     const vpsSettings = {
         serverUrl: "https://was-vps.web-ar.xyz/vps/api/v3",
-        locationsIds: [],   // empty = auto-search entire network
+        locationsIds: ["mariel"],
         type: "mobile",
         gps: false,
         maxFailsCount: 5
